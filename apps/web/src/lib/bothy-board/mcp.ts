@@ -41,20 +41,15 @@ import { listMembers } from "@bothy-board/core/team";
 import type { AgentKind, TaskKind, TaskStatus } from "@bothy-board/core/types";
 import { type Actor, actorUserId, hasScope, projectFilter, resolveActor } from "./actor";
 import { handleMcpEvents } from "./mcp-events-rpc";
-
-type Rpc = {
-  jsonrpc?: string;
-  id?: string | number | null;
-  method?: string;
-  params?: Record<string, unknown>;
-};
+import { type Rpc, receiveMcpMessage } from "./mcp-protocol";
 
 const PROTOCOL = "2025-03-26";
 const SERVER_VERSION = "0.7.1";
 
 const INSTRUCTIONS = `BothyBoard is the shared shelter — a logbook for humans and coding agents.
 
-Install the skill: GET /skills/bothy-board/SKILL.md → .grok/skills/bothy-board/SKILL.md
+Install the skill: GET /skills/bothy-board/SKILL.md → .grok/skills/bothy-board/SKILL.md (Grok) or .agents/skills/bothy-board/SKILL.md (Codex).
+Codex workers: tasks.claim with kind: codex, tasks.get, agents.heartbeat, mailbox.poll, tasks.update to review. Omit Grok session IDs. sessions.mint/resume and spawnCommand launch Grok workers.
 Discovery: GET /api/mcp (no auth), /llms.txt, /mcp.json. Resource bothy://skill is the same markdown.
 
 Orchestrator: tasks.next { projectId, machineName, cacheToken } returns spawnCommand — run that, do not invent grok -p. {task:null} and unchanged:true are success. A token that sees several projects must pass projectId. Land only via tasks.proofs.set (attestation). Workers set review, never done. review holds write_roots until land; the heartbeat TTL does not clear it.
@@ -953,6 +948,14 @@ export async function handleMcp(request: Request): Promise<Response> {
   try {
     if (request.method === "GET") {
       await enforceIpLimit(request);
+      // A Streamable HTTP client opens GET for SSE. This stateless server has no
+      // server-initiated stream; keep the public JSON discovery for ordinary GETs.
+      if (request.headers.get("accept")?.includes("text/event-stream")) {
+        return new Response(null, {
+          status: 405,
+          headers: { ...Object.fromEntries(corsHeaders(request)), Allow: "POST, OPTIONS" },
+        });
+      }
       return json(
         {
           name: "bothy-board",
@@ -976,15 +979,9 @@ export async function handleMcp(request: Request): Promise<Response> {
     const actor = await resolveActor(request);
     if (!actor) return json({ error: "Unauthorized" }, 401, request);
 
-    const body = await request.json().catch(() => ({}));
-    if (Array.isArray(body)) {
-      return json(
-        fail(null, -32600, "JSON-RPC batching is not supported. Send one request."),
-        200,
-        request,
-      );
-    }
-    const rpc = body as Rpc;
+    const message = await receiveMcpMessage(request, corsHeaders(request));
+    if (message instanceof Response) return message;
+    const rpc = message;
     rpcId = rpc.id ?? null;
     rpcMethod = rpc.method ?? "";
     const id = rpcId;

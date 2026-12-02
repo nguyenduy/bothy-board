@@ -16,6 +16,20 @@ BothyBoard is the shared logbook. Git remains origin and proof target. Grok sess
 
 `Authorization: Bearer bb_pat_…`. Scope PATs to `projectIds`. Default worker tokens cannot plant, land, or delete.
 
+## Codex
+
+Use Streamable HTTP at `/api/mcp`. In `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.bothyboard]
+url = "https://bothyboard.com/api/mcp"
+bearer_token_env_var = "BOTHY_BOARD_PAT"
+```
+
+Set BOTHY_BOARD_PAT in the environment that launches Codex, restart, then check /mcp.
+Authentication is by PAT, without an MCP OAuth login. Codex workers can claim with
+`kind: "codex"`; sessions.mint and sessions.resume return Grok launch commands.
+
 ## Protocol (fail-closed)
 
 - status: backlog | ready | claimed | in_progress | blocked | review | integrating | done | cancelled

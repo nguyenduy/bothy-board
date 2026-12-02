@@ -84,6 +84,10 @@ function Connect() {
   }
 }`;
 
+  const codexSnippet = `[mcp_servers.bothyboard]
+url = "${origin}/api/mcp"
+bearer_token_env_var = "BOTHY_BOARD_PAT"`;
+
   return (
     <div className="space-y-8">
       <div>
@@ -109,7 +113,19 @@ function Connect() {
       <PersonalTokens onPlaintext={setPat} active={pat} />
 
       <section>
-        <h2 className="mb-2 text-sm font-medium">Client config</h2>
+        <h2 className="mb-2 text-sm font-medium">Codex</h2>
+        <p className="mb-3 text-sm leading-relaxed text-muted">
+          Add this to ~/.codex/config.toml. Set BOTHY_BOARD_PAT to your personal access token in the
+          environment that launches Codex, then restart Codex and check /mcp. The
+          bearer_token_env_var value is the variable name, not the token itself. Use a PAT directly;
+          BothyBoard does not provide an MCP OAuth login.
+        </p>
+        <pre className="overflow-x-auto rounded-[var(--radius-lg)] border border-border bg-bg p-4 font-mono text-xs leading-relaxed">
+          {codexSnippet}
+        </pre>
+      </section>
+      <section>
+        <h2 className="mb-2 text-sm font-medium">Grok / JSON client config</h2>
         <pre className="overflow-x-auto rounded-[var(--radius-lg)] border border-border bg-bg p-4 font-mono text-xs leading-relaxed">
           {mcpSnippet}
         </pre>
